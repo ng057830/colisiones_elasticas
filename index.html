@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Colisiones Elásticas</title>
+    <!-- Tailwind CSS para diseño moderno y responsivo -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome para los iconos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        bolaA: '#FBBF24', // Amarillo
+                        bolaB: '#EF4444', // Rojo
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilos personalizados para los deslizadores */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #4F46E5;
+            cursor: pointer;
+            margin-top: -6px;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #CBD5E1;
+            border-radius: 2px;
+        }
+        .math-box {
+            background-color: #F8FAFC;
+            border-left: 4px solid #4F46E5;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            border-radius: 0 0.5rem 0.5rem 0;
+            font-family: monospace;
+            font-size: 1.1rem;
+            overflow-x: auto;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto space-y-6">
+        
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-slate-900 mb-2">Simulador de Colisiones Elásticas 1D</h1>
+            <p class="text-slate-600 max-w-2xl mx-auto">Experimenta cómo se comportan la cantidad de movimiento y la energía cinética antes y después de un choque perfecto. ¡Cambia los valores y observa las ecuaciones!</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Panel Izquierdo: Simulación y Controles -->
+            <div class="lg:col-span-7 space-y-6">
+                
+                <!-- Lienzo de Simulación -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="relative w-full h-48 bg-slate-50 rounded-xl overflow-hidden border border-slate-200" id="canvas-container">
+                        <!-- Pista visual -->
+                        <div class="absolute top-1/2 left-0 w-full h-0.5 bg-slate-300 transform -translate-y-1/2"></div>
+                        <canvas id="simCanvas" class="absolute top-0 left-0 w-full h-full"></canvas>
+                    </div>
+                    
+                    <!-- Botones de Control -->
+                    <div class="flex justify-center gap-4 mt-4">
+                        <button id="btnPlay" class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-semibold transition">
+                            <i class="fas fa-play"></i> Iniciar
+                        </button>
+                        <button id="btnReset" class="flex items-center gap-2 bg-slate-200 hover:bg-slate-300 text-slate-700 px-6 py-2 rounded-lg font-semibold transition">
+                            <i class="fas fa-undo"></i> Reiniciar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Panel de Controles -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Controles Bola A -->
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                        <h3 class="font-bold text-lg flex items-center gap-2 mb-4">
+                            <span class="w-4 h-4 rounded-full bg-bolaA inline-block"></span> Bola A (Amarilla)
+                        </h3>
+                        
+                        <div class="space-y-4">
+                            <div>
+                                <div class="flex justify-between text-sm mb-1">
+                                    <label class="font-semibold text-slate-600">Masa (m₁)</label>
+                                    <span id="lbl-m1" class="font-bold">2 kg</span>
+                                </div>
+                                <input type="range" id="input-m1" min="0.5" max="5" step="0.5" value="2">
+                            </div>
+                            
+                            <div>
+                                <div class="flex justify-between text-sm mb-1">
+                                    <label class="font-semibold text-slate-600">Velocidad Inicial (v₁ᵢ)</label>
+                                    <span id="lbl-v1" class="font-bold">6 m/s</span>
+                                </div>
+                                <input type="range" id="input-v1" min="-10" max="10" step="1" value="6">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Controles Bola B -->
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                        <h3 class="font-bold text-lg flex items-center gap-2 mb-4">
+                            <span class="w-4 h-4 rounded-full bg-bolaB inline-block"></span> Bola B (Roja)
+                        </h3>
+                        
+                        <div class="space-y-4">
+                            <div>
+                                <div class="flex justify-between text-sm mb-1">
+                                    <label class="font-semibold text-slate-600">Masa (m₂)</label>
+                                    <span id="lbl-m2" class="font-bold">1 kg</span>
+                                </div>
+                                <input type="range" id="input-m2" min="0.5" max="5" step="0.5" value="1">
+                            </div>
+                            
+                            <div>
+                                <div class="flex justify-between text-sm mb-1">
+                                    <label class="font-semibold text-slate-600">Velocidad Inicial (v₂ᵢ)</label>
+                                    <span id="lbl-v2" class="font-bold">0 m/s</span>
+                                </div>
+                                <input type="range" id="input-v2" min="-10" max="10" step="1" value="0">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dashboard en vivo -->
+                <div class="bg-indigo-900 text-white p-5 rounded-2xl shadow-sm flex flex-wrap justify-around gap-4 text-center">
+                    <div>
+                        <p class="text-indigo-200 text-sm">Momento Total (P)</p>
+                        <p class="text-2xl font-bold font-mono" id="live-p">0 <span class="text-sm font-normal">kg·m/s</span></p>
+                    </div>
+                    <div>
+                        <p class="text-indigo-200 text-sm">Energía Cinética (K)</p>
+                        <p class="text-2xl font-bold font-mono" id="live-k">0 <span class="text-sm font-normal">J</span></p>
+                    </div>
+                    <div class="w-full h-px bg-indigo-700 my-1 lg:hidden"></div>
+                    <div>
+                        <p class="text-indigo-200 text-sm">v₁ Actual</p>
+                        <p class="text-2xl font-bold font-mono text-yellow-400" id="live-v1">0 <span class="text-sm font-normal text-indigo-200">m/s</span></p>
+                    </div>
+                    <div>
+                        <p class="text-indigo-200 text-sm">v₂ Actual</p>
+                        <p class="text-2xl font-bold font-mono text-red-400" id="live-v2">0 <span class="text-sm font-normal text-indigo-200">m/s</span></p>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Panel Derecho: Explicación y Ecuaciones Dinámicas -->
+            <div class="lg:col-span-5 bg-white p-6 rounded-2xl shadow-sm border border-slate-200 overflow-y-auto" style="max-height: 800px;">
+                <h2 class="text-2xl font-bold mb-4 text-slate-800 border-b pb-2">El Problema Matemático</h2>
+                
+                <p class="text-slate-600 mb-4">A continuación, observa cómo cambian las ecuaciones según los valores que has configurado a la izquierda. En una <strong>colisión elástica</strong>, se conservan dos magnitudes físicas fundamentales:</p>
+
+                <!-- Paso 1 -->
+                <h3 class="font-bold text-slate-700 mt-6 mb-2">Paso 1. Identificamos los Datos (Antes del choque)</h3>
+                <div class="math-box text-sm">
+                    Bola A: m₁ = <span class="dyn-m1 text-blue-600 font-bold">2</span> kg, v₁ᵢ = <span class="dyn-v1i text-blue-600 font-bold">6</span> m/s <br>
+                    Bola B: m₂ = <span class="dyn-m2 text-red-500 font-bold">1</span> kg, v₂ᵢ = <span class="dyn-v2i text-red-500 font-bold">0</span> m/s
+                </div>
+
+                <!-- Paso 2 -->
+                <h3 class="font-bold text-slate-700 mt-6 mb-2">Paso 2. Conservación del Momento Lineal (P)</h3>
+                <p class="text-sm text-slate-600 mb-2">La cantidad de movimiento antes es igual a la cantidad de movimiento después.</p>
+                <div class="math-box text-sm">
+                    m₁·v₁ᵢ + m₂·v₂ᵢ = m₁·v₁f + m₂·v₂f<br><br>
+                    (<span class="dyn-m1">2</span>)·(<span class="dyn-v1i">6</span>) + (<span class="dyn-m2">1</span>)·(<span class="dyn-v2i">0</span>) = <span class="dyn-m1">2</span>·v₁f + <span class="dyn-m2">1</span>·v₂f<br>
+                    <span id="eq1-left" class="font-bold text-slate-800">12</span> = <span class="dyn-m1">2</span>·v₁f + <span class="dyn-m2">1</span>·v₂f &nbsp;&nbsp;&nbsp;<i>(Ec. 1)</i>
+                </div>
+
+                <!-- Paso 3 -->
+                <h3 class="font-bold text-slate-700 mt-6 mb-2">Paso 3. Conservación de la Energía Cinética (K)</h3>
+                <p class="text-sm text-slate-600 mb-2">La energía cinética total se mantiene constante (no hay deformación ni calor).</p>
+                <div class="math-box text-sm">
+                    ½m₁·v₁ᵢ² + ½m₂·v₂ᵢ² = ½m₁·v₁f² + ½m₂·v₂f²<br><br>
+                    ½(<span class="dyn-m1">2</span>)(<span class="dyn-v1i">6</span>)² + ½(<span class="dyn-m2">1</span>)(<span class="dyn-v2i">0</span>)² = ½(<span class="dyn-m1">2</span>)v₁f² + ½(<span class="dyn-m2">1</span>)v₂f²<br>
+                    <span id="eq2-left" class="font-bold text-slate-800">36</span> = <span id="eq2-right-m1">1</span>·v₁f² + <span id="eq2-right-m2">0.5</span>·v₂f² &nbsp;&nbsp;&nbsp;<i>(Ec. 2)</i>
+                </div>
+
+                <!-- Paso 4 -->
+                <h3 class="font-bold text-slate-700 mt-6 mb-2">Paso 4. Resultado (Después del choque)</h3>
+                <p class="text-sm text-slate-600 mb-2">Resolviendo este sistema de dos ecuaciones con dos incógnitas, obtenemos las velocidades finales:</p>
+                <div class="math-box bg-green-50 border-green-500">
+                    <div class="mb-2">
+                        <span class="font-bold text-slate-700">v₁f (Amarilla) = </span> 
+                        <span id="res-v1f" class="text-xl font-bold text-green-700">2.00</span> m/s
+                    </div>
+                    <div>
+                        <span class="font-bold text-slate-700">v₂f (Roja) = </span> 
+                        <span id="res-v2f" class="text-xl font-bold text-green-700">8.00</span> m/s
+                    </div>
+                </div>
+                
+                <div class="mt-4 p-4 bg-yellow-50 rounded-lg text-sm text-yellow-800 border border-yellow-200">
+                    <i class="fas fa-lightbulb text-yellow-500 mr-2"></i>
+                    <strong>Pista:</strong> Prueba con m₁=1, v₁=4, m₂=1, v₂=0 para ver el "Mini Ejercicio" donde intercambian velocidades.
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvas-container');
+        
+        // Controles de entrada
+        const inputM1 = document.getElementById('input-m1');
+        const inputV1 = document.getElementById('input-v1');
+        const inputM2 = document.getElementById('input-m2');
+        const inputV2 = document.getElementById('input-v2');
+        
+        // Etiquetas de entrada
+        const lblM1 = document.getElementById('lbl-m1');
+        const lblV1 = document.getElementById('lbl-v1');
+        const lblM2 = document.getElementById('lbl-m2');
+        const lblV2 = document.getElementById('lbl-v2');
+        
+        // Dashboard en vivo
+        const liveP = document.getElementById('live-p');
+        const liveK = document.getElementById('live-k');
+        const liveV1 = document.getElementById('live-v1');
+        const liveV2 = document.getElementById('live-v2');
+        
+        // Botones
+        const btnPlay = document.getElementById('btnPlay');
+        const btnReset = document.getElementById('btnReset');
+
+        // Variables Físicas y de Simulación
+        let isPlaying = false;
+        let animationFrame;
+        
+        // Estado inicial basado en los inputs
+        let state = {
+            m1: parseFloat(inputM1.value),
+            v1i: parseFloat(inputV1.value),
+            m2: parseFloat(inputM2.value),
+            v2i: parseFloat(inputV2.value)
+        };
+
+        // Estado en tiempo real
+        let ball1 = { x: 0, v: 0, r: 20, mass: 0, color: '#FBBF24' }; // Amarillo
+        let ball2 = { x: 0, v: 0, r: 20, mass: 0, color: '#EF4444' }; // Rojo
+        
+        // Constantes de visualización
+        const pixelsPerMeter = 15; // Factor de escala para que se vea bien en pantalla
+        
+        // Ajustar tamaño del canvas
+        function resizeCanvas() {
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            if(!isPlaying) drawFrame();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // Inicializar posiciones y velocidades
+        function initSimulation() {
+            // Posicionar las bolas antes de chocar
+            // Si ambas van a la derecha, B debe estar más adelante.
+            // Tratamos de centrarlas lógicamente
+            const centerX = canvas.width / 2;
+            ball1.x = centerX - 100;
+            ball2.x = centerX + 100;
+            
+            ball1.v = state.v1i;
+            ball2.v = state.v2i;
+            
+            // Radios proporcionales a la masa (solo visual, área proporcional)
+            ball1.r = 15 + Math.sqrt(state.m1) * 5;
+            ball2.r = 15 + Math.sqrt(state.m2) * 5;
+            
+            ball1.mass = state.m1;
+            ball2.mass = state.m2;
+
+            updateDashboard();
+            drawFrame();
+        }
+
+        // Bucle Principal
+        function animate() {
+            if (!isPlaying) return;
+
+            // Factor de tiempo (para que no vaya excesivamente rápido en pantallas 144hz o lento en 60hz)
+            const dt = 0.05; 
+
+            // Mover bolas
+            ball1.x += ball1.v * pixelsPerMeter * dt;
+            ball2.x += ball2.v * pixelsPerMeter * dt;
+
+            // Detectar Colisión Frontal 1D
+            if (Math.abs(ball1.x - ball2.x) <= (ball1.r + ball2.r)) {
+                // Fórmulas de Colisión Elástica 1D
+                const m1 = ball1.mass;
+                const m2 = ball2.mass;
+                const u1 = ball1.v;
+                const u2 = ball2.v;
+
+                const v1_final = ((m1 - m2) * u1 + 2 * m2 * u2) / (m1 + m2);
+                const v2_final = ((m2 - m1) * u2 + 2 * m1 * u1) / (m1 + m2);
+
+                ball1.v = v1_final;
+                ball2.v = v2_final;
+
+                // Separarlas ligeramente para evitar que se enganchen visualmente
+                const overlap = (ball1.r + ball2.r) - Math.abs(ball1.x - ball2.x);
+                if (ball1.x < ball2.x) {
+                    ball1.x -= overlap / 2;
+                    ball2.x += overlap / 2;
+                } else {
+                    ball1.x += overlap / 2;
+                    ball2.x -= overlap / 2;
+                }
+            }
+
+            // Rebote en las paredes laterales (solo para mantenerlas en pantalla)
+            if (ball1.x - ball1.r < 0) {
+                ball1.x = ball1.r;
+                ball1.v = Math.abs(ball1.v);
+            }
+            if (ball1.x + ball1.r > canvas.width) {
+                ball1.x = canvas.width - ball1.r;
+                ball1.v = -Math.abs(ball1.v);
+            }
+            if (ball2.x - ball2.r < 0) {
+                ball2.x = ball2.r;
+                ball2.v = Math.abs(ball2.v);
+            }
+            if (ball2.x + ball2.r > canvas.width) {
+                ball2.x = canvas.width - ball2.r;
+                ball2.v = -Math.abs(ball2.v);
+            }
+
+            updateDashboard();
+            drawFrame();
+            
+            animationFrame = requestAnimationFrame(animate);
+        }
+
+        // Dibujar cuadro a cuadro
+        function drawFrame() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const centerY = canvas.height / 2;
+
+            // Dibujar Bola 1
+            ctx.beginPath();
+            ctx.arc(ball1.x, centerY, ball1.r, 0, Math.PI * 2);
+            ctx.fillStyle = ball1.color;
+            ctx.fill();
+            ctx.strokeStyle = '#B45309'; // Borde oscuro para dar volumen
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            // Letra interior
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 16px Inter';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('A', ball1.x, centerY);
+
+            // Flecha de Velocidad Bola 1
+            drawArrow(ball1.x, centerY - ball1.r - 10, ball1.v);
+
+            // Dibujar Bola 2
+            ctx.beginPath();
+            ctx.arc(ball2.x, centerY, ball2.r, 0, Math.PI * 2);
+            ctx.fillStyle = ball2.color;
+            ctx.fill();
+            ctx.strokeStyle = '#991B1B';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Letra interior
+            ctx.fillStyle = '#FFF';
+            ctx.fillText('B', ball2.x, centerY);
+
+            // Flecha de Velocidad Bola 2
+            drawArrow(ball2.x, centerY - ball2.r - 10, ball2.v);
+        }
+
+        // Función auxiliar para dibujar flechas de velocidad
+        function drawArrow(x, y, v) {
+            if (Math.abs(v) < 0.1) return; // No dibujar si casi está quieta
+            
+            const length = v * 5; // Longitud proporcional a la velocidad
+            const direction = v > 0 ? 1 : -1;
+            
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + length, y);
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            
+            // Punta de la flecha
+            ctx.beginPath();
+            ctx.moveTo(x + length, y);
+            ctx.lineTo(x + length - (5 * direction), y - 4);
+            ctx.lineTo(x + length - (5 * direction), y + 4);
+            ctx.fillStyle = '#334155';
+            ctx.fill();
+        }
+
+        // Actualizar datos del dashboard
+        function updateDashboard() {
+            const pTotal = (ball1.mass * ball1.v) + (ball2.mass * ball2.v);
+            const kTotal = (0.5 * ball1.mass * ball1.v * ball1.v) + (0.5 * ball2.mass * ball2.v * ball2.v);
+            
+            liveP.innerHTML = `${pTotal.toFixed(2)} <span class="text-sm font-normal">kg·m/s</span>`;
+            liveK.innerHTML = `${kTotal.toFixed(2)} <span class="text-sm font-normal">J</span>`;
+            
+            liveV1.innerHTML = `${ball1.v.toFixed(2)} <span class="text-sm font-normal text-indigo-200">m/s</span>`;
+            liveV2.innerHTML = `${ball2.v.toFixed(2)} <span class="text-sm font-normal text-indigo-200">m/s</span>`;
+        }
+
+        // Actualizar la zona de explicación matemática con los inputs iniciales
+        function updateMathExplanation() {
+            const m1 = state.m1;
+            const v1 = state.v1i;
+            const m2 = state.m2;
+            const v2 = state.v2i;
+
+            // Actualizar spans dinámicos
+            document.querySelectorAll('.dyn-m1').forEach(el => el.textContent = m1);
+            document.querySelectorAll('.dyn-v1i').forEach(el => el.textContent = v1);
+            document.querySelectorAll('.dyn-m2').forEach(el => el.textContent = m2);
+            document.querySelectorAll('.dyn-v2i').forEach(el => el.textContent = v2);
+
+            // Ecuación 1: Momento
+            const p_inicial = (m1 * v1) + (m2 * v2);
+            document.getElementById('eq1-left').textContent = p_inicial;
+
+            // Ecuación 2: Energía (Simplificada)
+            const k_inicial = (0.5 * m1 * v1 * v1) + (0.5 * m2 * v2 * v2);
+            document.getElementById('eq2-left').textContent = k_inicial;
+            document.getElementById('eq2-right-m1').textContent = (0.5 * m1);
+            document.getElementById('eq2-right-m2').textContent = (0.5 * m2);
+
+            // Resultados Finales Teóricos
+            const v1_final = ((m1 - m2) * v1 + 2 * m2 * v2) / (m1 + m2);
+            const v2_final = ((m2 - m1) * v2 + 2 * m1 * v1) / (m1 + m2);
+
+            document.getElementById('res-v1f').textContent = v1_final.toFixed(2);
+            document.getElementById('res-v2f').textContent = v2_final.toFixed(2);
+        }
+
+        // Escuchar cambios en los inputs
+        function handleInput() {
+            state.m1 = parseFloat(inputM1.value);
+            state.v1i = parseFloat(inputV1.value);
+            state.m2 = parseFloat(inputM2.value);
+            state.v2i = parseFloat(inputV2.value);
+
+            lblM1.textContent = `${state.m1} kg`;
+            lblV1.textContent = `${state.v1i} m/s`;
+            lblM2.textContent = `${state.m2} kg`;
+            lblV2.textContent = `${state.v2i} m/s`;
+
+            updateMathExplanation();
+            
+            // Pausar y reiniciar visualmente
+            if(isPlaying) togglePlay();
+            initSimulation();
+        }
+
+        [inputM1, inputV1, inputM2, inputV2].forEach(input => {
+            input.addEventListener('input', handleInput);
+        });
+
+        // Controles de botones
+        function togglePlay() {
+            isPlaying = !isPlaying;
+            if (isPlaying) {
+                btnPlay.innerHTML = '<i class="fas fa-pause"></i> Pausar';
+                btnPlay.classList.replace('bg-indigo-600', 'bg-amber-600');
+                btnPlay.classList.replace('hover:bg-indigo-700', 'hover:bg-amber-700');
+                animate();
+            } else {
+                btnPlay.innerHTML = '<i class="fas fa-play"></i> Continuar';
+                btnPlay.classList.replace('bg-amber-600', 'bg-indigo-600');
+                btnPlay.classList.replace('hover:bg-amber-700', 'hover:bg-indigo-700');
+                cancelAnimationFrame(animationFrame);
+            }
+        }
+
+        btnPlay.addEventListener('click', togglePlay);
+        
+        btnReset.addEventListener('click', () => {
+            if(isPlaying) togglePlay();
+            btnPlay.innerHTML = '<i class="fas fa-play"></i> Iniciar';
+            initSimulation();
+        });
+
+        // Inicialización al cargar la página
+        window.onload = () => {
+            resizeCanvas();
+            updateMathExplanation();
+            initSimulation();
+        };
+
+    </script>
+</body>
+</html>
